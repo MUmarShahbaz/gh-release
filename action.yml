@@ -1,0 +1,48 @@
+name: 'Extract Unreleased Changelog'
+description: 'Extracts content under the UNRELEASED section from the changelog'
+
+inputs:
+  changelog-path:
+    description: 'Path to the CHANGELOG.md file'
+    required: false
+    default: 'CHANGELOG.md'
+  output-file:
+    description: 'Path to save the extracted content (optional)'
+    required: false
+    default: ''
+
+outputs:
+  content:
+    description: 'Extracted unreleased changelog content'
+    value: ${{ steps.extract.outputs.content }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Extract Unreleased Section
+      id: extract
+      shell: bash
+      run: |
+        CHANGELOG="${{ inputs.changelog-path }}"
+        
+        if [ ! -f "$CHANGELOG" ]; then
+          echo "❌ Changelog file not found: $CHANGELOG"
+          echo "content=" >> $GITHUB_OUTPUT
+          exit 1
+        fi
+
+        CONTENT=$(sed -n '/## \[Unreleased\]/,/^## \[/p' "$CHANGELOG" \
+          | sed '1d' \
+          | sed '/^## \[/d' \
+          | sed '/^$/N;/^\n$/D' \
+          | sed 's/^### /### /')
+
+        CONTENT=$(echo "$CONTENT" | sed '/./,$!d' | tac | sed '/./,$!d' | tac)
+
+        echo "$CONTENT" >> $GITHUB_OUTPUT
+        echo "✅ Successfully extracted Unreleased section"
+
+        if [ -n "${{ inputs.output-file }}" ]; then
+          echo "$CONTENT" > "${{ inputs.output-file }}"
+          echo "💾 Saved to ${{ inputs.output-file }}"
+        fi
