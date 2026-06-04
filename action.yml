@@ -1,7 +1,10 @@
-name: 'Extract Unreleased Changelog'
-description: 'Extracts content under the UNRELEASED section from the changelog'
+name: 'Extract from Changelog'
+description: 'Extracts content under the a certain version from the changelog'
 
 inputs:
+  version:
+    description: The version to extract content for
+    required: true
   changelog-path:
     description: 'Path to the CHANGELOG.md file'
     required: false
@@ -13,13 +16,13 @@ inputs:
 
 outputs:
   content:
-    description: 'Extracted unreleased changelog content'
+    description: 'Extracted changelog content'
     value: ${{ steps.extract.outputs.content }}
 
 runs:
   using: 'composite'
   steps:
-    - name: Extract Unreleased Section
+    - name: Extract Content
       id: extract
       shell: bash
       run: |
@@ -31,7 +34,7 @@ runs:
           exit 1
         fi
 
-        CONTENT=$(sed -n '/## \[Unreleased\]/,/^## \[/p' "$CHANGELOG" \
+        CONTENT=$(sed -n '/## \[${{ inputs.version }}\]/,/^## \[/p' "$CHANGELOG" \
           | sed '1d' \
           | sed '/^## \[/d' \
           | sed '/^$/N;/^\n$/D' \
@@ -39,8 +42,10 @@ runs:
 
         CONTENT=$(echo "$CONTENT" | sed '/./,$!d' | tac | sed '/./,$!d' | tac)
 
+        echo "content<<EOF" >> $GITHUB_OUTPUT
         echo "$CONTENT" >> $GITHUB_OUTPUT
-        echo "✅ Successfully extracted Unreleased section"
+        echo "EOF" >> $GITHUB_OUTPUT
+        echo "✅ Successfully extracted ${{ inputs.version }} section"
 
         if [ -n "${{ inputs.output-file }}" ]; then
           echo "$CONTENT" > "${{ inputs.output-file }}"
